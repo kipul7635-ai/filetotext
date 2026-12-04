@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>File to Text</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 28px 16px;
+      background: #111; color: #eee;
+      font: 15px/1.5 system-ui, sans-serif;
+      display: grid; place-items: center;
+    }
+    main { width: min(760px, 100%); }
+    h1 { margin: 0 0 6px; font-size: 25px; }
+    p { margin: 0 0 20px; color: #999; }
+    .panel {
+      border: 1px solid #333; border-radius: 12px;
+      background: #181818; padding: 16px;
+    }
+    input[type=file] { width: 100%; margin: 4px 0 14px; color: #bbb; }
+    .filename { color: #aaa; font-size: 13px; margin-bottom: 10px; }
+    textarea {
+      display: block; width: 100%; min-height: 340px; resize: vertical;
+      padding: 13px; border: 1px solid #333; border-radius: 8px;
+      outline: none; background: #0c0c0c; color: #ddd;
+      font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      tab-size: 2;
+    }
+    textarea:focus { border-color: #777; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button {
+      border: 1px solid #444; border-radius: 8px; padding: 10px 14px;
+      background: #292929; color: white; font: inherit; cursor: pointer;
+    }
+    button.primary { background: #eee; color: #111; border-color: #eee; }
+    button:disabled { opacity: .4; cursor: default; }
+    #status { min-height: 22px; margin: 10px 2px 0; color: #aaa; font-size: 13px; }
+    .hint { margin-top: 14px; color: #777; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>File to Text</h1>
+    <p>Pick a file, view its contents, then copy the text.</p>
+    <section class="panel">
+      <input id="file" type="file">
+      <div class="filename" id="filename">No file selected</div>
+      <textarea id="output" spellcheck="false" placeholder="Your file's text will appear here..." aria-label="File contents"></textarea>
+      <div class="actions">
+        <button class="primary" id="copy" disabled>Copy text</button>
+        <button id="download" disabled>Save as .txt</button>
+        <button id="clear">Clear</button>
+      </div>
+      <div id="status" role="status"></div>
+      <div class="hint">Works with text-based files such as JS, HTML, CSS, JSON, XML, TXT, SVG, CSV, and Markdown. Files are read locally in your browser and are not uploaded.</div>
+    </section>
+  </main>
+  <script>
+    const picker = document.getElementById('file');
+    const output = document.getElementById('output');
+    const filename = document.getElementById('filename');
+    const status = document.getElementById('status');
+    const copyButton = document.getElementById('copy');
+    const downloadButton = document.getElementById('download');
+
+    picker.addEventListener('change', async () => {
+      const file = picker.files && picker.files[0];
+      if (!file) return;
+      filename.textContent = `${file.name} · ${formatBytes(file.size)}`;
+      status.textContent = 'Reading file…';
+      output.value = '';
+      copyButton.disabled = true;
+      downloadButton.disabled = true;
+
+      try {
+        output.value = await file.text();
+        copyButton.disabled = false;
+        downloadButton.disabled = false;
+        status.textContent = 'Loaded. You can edit the text before copying.';
+      } catch (error) {
+        status.textContent = 'Could not read this file as text.';
+      }
+    });
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(output.value);
+        status.textContent = 'Copied to clipboard.';
+      } catch {
+        output.focus();
+        output.select();
+        const ok = document.execCommand('copy');
+        status.textContent = ok ? 'Copied to clipboard.' : 'Select the text and copy it manually.';
+      }
+    });
+
+    downloadButton.addEventListener('click', () => {
+      const blob = new Blob([output.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (picker.files[0]?.name || 'file') + '.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+      status.textContent = 'Text file saved.';
+    });
+
+    document.getElementById('clear').addEventListener('click', () => {
+      picker.value = '';
+      output.value = '';
+      filename.textContent = 'No file selected';
+      status.textContent = '';
+      copyButton.disabled = true;
+      downloadButton.disabled = true;
+    });
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+  </script>
+</body>
+</html>
